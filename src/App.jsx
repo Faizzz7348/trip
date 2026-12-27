@@ -226,6 +226,31 @@ function formatAmount(value) {
   return Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
 }
 
+function parseDailyNotes(value) {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => typeof item === "string")
+      .map((text) => text);
+  }
+
+  if (typeof value !== "string" || !value.trim()) {
+    return [];
+  }
+
+  try {
+    const parsed = JSON.parse(value);
+    if (Array.isArray(parsed)) {
+      return parsed
+        .filter((item) => typeof item === "string")
+        .map((text) => text);
+    }
+  } catch {
+    // Preserve notes saved by earlier versions as one plain-text item.
+  }
+
+  return [value];
+}
+
 function sumAmounts(rows, fieldName) {
   return rows.reduce((total, row) => {
     const amount = Number(row[fieldName]);
@@ -258,6 +283,7 @@ function App() {
   const [name, setName] = useState("");
   const [month, setMonth] = useState(initialMonth);
   const [advance, setAdvance] = useState("");
+  const [notes, setNotes] = useState([]);
   const [isEditMode, setIsEditMode] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -286,7 +312,17 @@ function App() {
     "Preffered & Furi": false,
     Shopee: false,
   });
+  const [tripNotesByName, setTripNotesByName] = useState({
+    "TF Value Mart": [],
+    "Preffered & Furi": [],
+    Shopee: [],
+  });
   const tripSavedRows = useRef({
+    "TF Value Mart": [],
+    "Preffered & Furi": [],
+    Shopee: [],
+  });
+  const tripSavedNotes = useRef({
     "TF Value Mart": [],
     "Preffered & Furi": [],
     Shopee: [],
@@ -308,6 +344,7 @@ function App() {
     name: "",
     month: initialMonth,
     advance: "",
+    notes: [],
     rows: [],
   });
   const totalSalary = sumAmounts(rows, "salary");
@@ -319,6 +356,10 @@ function App() {
   const tfRows =
     activeTripMenu && tripRowsByName[activeTripMenu]
       ? tripRowsByName[activeTripMenu]
+      : [];
+  const tfNotes =
+    activeTripMenu && tripNotesByName[activeTripMenu]
+      ? tripNotesByName[activeTripMenu]
       : [];
   const isTfEditMode = Boolean(tripEditByName[activeTripMenu]);
   const isTfDirty = Boolean(tripDirtyByName[activeTripMenu]);
@@ -371,6 +412,7 @@ function App() {
       (name !== saved.name ||
         month !== saved.month ||
         advance !== saved.advance ||
+        JSON.stringify(notes) !== JSON.stringify(saved.notes) ||
         rows.length !== saved.rows.length ||
         rows.some((row, index) => {
           const savedRow = saved.rows[index];
@@ -432,9 +474,17 @@ function App() {
           locations: [...row.locations],
         })),
       }));
+      setTripNotesByName((current) => ({
+        ...current,
+        [activeTripMenu]: [...tripSavedNotes.current[activeTripMenu]],
+      }));
       setTripDirtyByName((current) => ({
         ...current,
         [activeTripMenu]: false,
+      }));
+      setTripNotesByName((current) => ({
+        ...current,
+        [activeTripMenu]: [...tripSavedNotes.current[activeTripMenu]],
       }));
       setTripEditByName((current) => ({
         ...current,
@@ -445,6 +495,7 @@ function App() {
       setName(saved.name);
       setMonth(saved.month);
       setAdvance(saved.advance);
+      setNotes(saved.notes);
       setRows(saved.rows.map((row) => ({ ...row })));
       setEditingRows(new Set());
       setIsEditMode(false);
@@ -463,6 +514,51 @@ function App() {
       ...current,
       [activeTripMenu]: true,
     }));
+  }
+
+  function updateTripNotes(updater) {
+    setTripNotesByName((current) => ({
+      ...current,
+      [activeTripMenu]: updater(current[activeTripMenu] ?? []),
+    }));
+  }
+
+  function addTripNote() {
+    updateTripNotes((currentNotes) => [...currentNotes, ""]);
+    markTripDirty();
+  }
+
+  function updateTripNote(index, value) {
+    updateTripNotes((currentNotes) =>
+      currentNotes.map((note, noteIndex) =>
+        noteIndex === index ? value : note,
+      ),
+    );
+    markTripDirty();
+  }
+
+  function removeTripNote(index) {
+    updateTripNotes((currentNotes) =>
+      currentNotes.filter((_note, noteIndex) => noteIndex !== index),
+    );
+    markTripDirty();
+  }
+
+  function moveTripNote(index, direction) {
+    updateTripNotes((currentNotes) => {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= currentNotes.length) {
+        return currentNotes;
+      }
+
+      const reorderedNotes = [...currentNotes];
+      [reorderedNotes[index], reorderedNotes[targetIndex]] = [
+        reorderedNotes[targetIndex],
+        reorderedNotes[index],
+      ];
+      return reorderedNotes;
+    });
+    markTripDirty();
   }
 
   function updateTripRows(updater) {
@@ -609,6 +705,7 @@ function App() {
         body: JSON.stringify({
           name: tripName,
           rows: saveSnapshot.map(({ id: _id, ...row }) => row),
+          notes: tfNotes,
         }),
       });
       const result = await response.json();
@@ -617,6 +714,7 @@ function App() {
       }
 
       tripSavedRows.current[tripName] = saveSnapshot;
+      tripSavedNotes.current[tripName] = [...tfNotes];
       setTripDirtyByName((current) => ({
         ...current,
         [tripName]: false,
@@ -713,11 +811,13 @@ function App() {
             name: result.name,
             month: result.month,
             advance: formatAmount(result.advance),
+            notes: parseDailyNotes(result.notes),
             rows: loadedRows,
           };
           setName(result.name);
           setMonth(result.month);
           setAdvance(savedSchedule.current.advance);
+          setNotes(savedSchedule.current.notes);
           setRows(loadedRows);
         }
       } catch (error) {
@@ -757,8 +857,13 @@ function App() {
 
         const tripMenuNames = ["TF Value Mart", "Preffered & Furi", "Shopee"];
         const loadedRowsByName = {};
+        const loadedNotesByName = {};
         for (const tripName of tripMenuNames) {
-          loadedRowsByName[tripName] = (result[tripName] ?? []).map((row) => ({
+          const tripEntry = result[tripName];
+          const savedTripRows = Array.isArray(tripEntry)
+            ? tripEntry
+            : (tripEntry?.rows ?? []);
+          loadedRowsByName[tripName] = savedTripRows.map((row) => ({
             id: tfNextRowId.current++,
             salary: formatAmount(row.salary),
             state:
@@ -770,10 +875,15 @@ function App() {
                 ? [...row.locations]
                 : [""],
           }));
+          loadedNotesByName[tripName] = parseDailyNotes(
+            Array.isArray(tripEntry) ? [] : tripEntry?.notes,
+          );
         }
 
         tripSavedRows.current = loadedRowsByName;
+        tripSavedNotes.current = loadedNotesByName;
         setTripRowsByName(loadedRowsByName);
+        setTripNotesByName(loadedNotesByName);
       } catch (error) {
         if (active) {
           setSaveMessage(`Could not load saved trip lists: ${error.message}`);
@@ -817,11 +927,13 @@ function App() {
         name,
         month: nextMonth,
         advance: "",
+        notes: [],
         rows: [],
       };
       savedSchedule.current = emptySchedule;
       setMonth(nextMonth);
       setAdvance("");
+      setNotes([]);
       setRows([]);
       setEditingRows(new Set());
       setIsEditMode(false);
@@ -855,12 +967,14 @@ function App() {
         name: result?.name ?? name,
         month: nextMonth,
         advance: formatAmount(result?.advance),
+        notes: parseDailyNotes(result?.notes),
         rows: createScheduleRows(result?.rows ?? []),
       };
       savedSchedule.current = loadedSchedule;
       setName(loadedSchedule.name);
       setMonth(loadedSchedule.month);
       setAdvance(loadedSchedule.advance);
+      setNotes(loadedSchedule.notes);
       setRows(loadedSchedule.rows);
       setEditingRows(new Set());
       setIsEditMode(false);
@@ -953,6 +1067,44 @@ function App() {
         }
       }
       return updatedRows;
+    });
+    markChanged();
+  }
+
+  function addNote() {
+    setNotes((currentNotes) => [...currentNotes, ""]);
+    markChanged();
+  }
+
+  function updateNote(index, value) {
+    setNotes((currentNotes) =>
+      currentNotes.map((note, noteIndex) =>
+        noteIndex === index ? value : note,
+      ),
+    );
+    markChanged();
+  }
+
+  function removeNote(index) {
+    setNotes((currentNotes) =>
+      currentNotes.filter((_note, noteIndex) => noteIndex !== index),
+    );
+    markChanged();
+  }
+
+  function moveNote(index, direction) {
+    setNotes((currentNotes) => {
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= currentNotes.length) {
+        return currentNotes;
+      }
+
+      const reorderedNotes = [...currentNotes];
+      [reorderedNotes[index], reorderedNotes[targetIndex]] = [
+        reorderedNotes[targetIndex],
+        reorderedNotes[index],
+      ];
+      return reorderedNotes;
     });
     markChanged();
   }
@@ -1196,6 +1348,7 @@ function App() {
     setName(saved.name);
     setMonth(saved.month);
     setAdvance(saved.advance);
+    setNotes(saved.notes);
     setRows(saved.rows.map((row) => ({ ...row })));
     setEditingRows(new Set());
     setIsEditMode(false);
@@ -1222,6 +1375,7 @@ function App() {
       name: name.trim(),
       month,
       advance,
+      notes,
       rows: rows.map((row) => ({ ...row })),
     };
     setIsSaving(true);
@@ -1824,6 +1978,97 @@ function App() {
             <footer className="table-footer">
               <span>{tfRows.length} {tfRows.length === 1 ? "entry" : "entries"}</span>
             </footer>
+            <section className="daily-notes trip-notes" aria-label={`${activeTripMenu} notes`}>
+              <label>Notes</label>
+              {isTfEditMode ? (
+                <div className="notes-list">
+                  {tfNotes.length === 0 ? (
+                    <p className="notes-empty">No notes yet.</p>
+                  ) : (
+                    tfNotes.map((note, index) => (
+                      <div className="note-item" key={index}>
+                        <span className="note-dash" aria-hidden="true">-</span>
+                        <input
+                          aria-label={`Note ${index + 1}`}
+                          className={`note-input ${
+                            isTfDirty &&
+                            note !== (tripSavedNotes.current[activeTripMenu][index] ?? "")
+                              ? "is-unsaved"
+                              : ""
+                          }`}
+                          onChange={(event) => updateTripNote(index, event.target.value)}
+                          placeholder="Enter note"
+                          type="text"
+                          value={note}
+                        />
+                        <div className="note-actions">
+                          <button
+                            aria-label={`Move note ${index + 1} up`}
+                            className="note-action"
+                            disabled={index === 0}
+                            onClick={() => moveTripNote(index, -1)}
+                            title="Move up"
+                            type="button"
+                          >
+                            <svg aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M6 15l6-6 6 6" />
+                            </svg>
+                          </button>
+                          <button
+                            aria-label={`Move note ${index + 1} down`}
+                            className="note-action"
+                            disabled={index === tfNotes.length - 1}
+                            onClick={() => moveTripNote(index, 1)}
+                            title="Move down"
+                            type="button"
+                          >
+                            <svg aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
+                            </svg>
+                          </button>
+                          <button
+                            aria-label={`Remove note ${index + 1}`}
+                            className="note-remove"
+                            onClick={() => removeTripNote(index)}
+                            title="Remove note"
+                            type="button"
+                          >
+                            <svg aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16m-10 4v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" />
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                  <button
+                    className="add-note-button"
+                    onClick={addTripNote}
+                    type="button"
+                  >
+                    <svg aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14m-7-7h14" />
+                    </svg>
+                    Add note
+                  </button>
+                </div>
+              ) : (
+                <div className="notes-list is-readonly">
+                  {tfNotes.length === 0 ? (
+                    <p className="notes-empty">-</p>
+                  ) : (
+                    tfNotes.map((note, index) => (
+                      <p className="print-note" key={index}>- {note}</p>
+                    ))
+                  )}
+                </div>
+              )}
+              <div className="print-notes">
+                {tfNotes.map((note, index) => (
+                  <p key={index}>- {note}</p>
+                ))}
+              </div>
+            </section>
           </div>
         </section>
       ) : (
@@ -2292,6 +2537,101 @@ function App() {
               : saveMessage || "Enter details directly in the table."}
           </span>
         </footer>
+        <section className="daily-notes" aria-labelledby="daily-notes-title">
+          <label htmlFor="daily-trip-notes" id="daily-notes-title">
+            Notes
+          </label>
+          {isEditMode ? (
+            <div className="notes-list">
+              {notes.length === 0 ? (
+                <p className="notes-empty">No notes yet.</p>
+              ) : (
+                notes.map((note, index) => (
+                  <div className="note-item" key={index}>
+                    <span className="note-dash" aria-hidden="true">-</span>
+                    <input
+                      aria-label={`Note ${index + 1}`}
+                      className={`note-input ${
+                        isDirty &&
+                        note !== (savedSchedule.current.notes[index] ?? "")
+                          ? "is-unsaved"
+                          : ""
+                      }`}
+                      disabled={isLoading}
+                      onChange={(event) => updateNote(index, event.target.value)}
+                      placeholder="Enter note"
+                      type="text"
+                      value={note}
+                    />
+                    <div className="note-actions">
+                      <button
+                        aria-label={`Move note ${index + 1} up`}
+                        className="note-action"
+                        disabled={index === 0}
+                        onClick={() => moveNote(index, -1)}
+                        title="Move up"
+                        type="button"
+                      >
+                        <svg aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 15l6-6 6 6" />
+                        </svg>
+                      </button>
+                      <button
+                        aria-label={`Move note ${index + 1} down`}
+                        className="note-action"
+                        disabled={index === notes.length - 1}
+                        onClick={() => moveNote(index, 1)}
+                        title="Move down"
+                        type="button"
+                      >
+                        <svg aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
+                        </svg>
+                      </button>
+                      <button
+                        aria-label={`Remove note ${index + 1}`}
+                        className="note-remove"
+                        onClick={() => removeNote(index)}
+                        title="Remove note"
+                        type="button"
+                      >
+                        <svg aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16m-10 4v6m4-6v6M5 7l1 14h12l1-14M9 7V4h6v3" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+              <button
+                className="add-note-button"
+                disabled={isLoading}
+                onClick={addNote}
+                type="button"
+              >
+                <svg aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14m-7-7h14" />
+                </svg>
+                Add note
+              </button>
+            </div>
+          ) : (
+            <div className="notes-list is-readonly">
+              {notes.length === 0 ? (
+                <p className="notes-empty">-</p>
+              ) : (
+                notes.map((note, index) => (
+                  <p className="print-note" key={index}>- {note}</p>
+                ))
+              )}
+            </div>
+          )}
+          <div className="print-notes">
+            {notes.map((note, index) => (
+              <p key={index}>- {note}</p>
+            ))}
+          </div>
+        </section>
       </section>
       </>
       )}

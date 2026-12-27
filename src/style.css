@@ -1113,6 +1113,150 @@ td.date-cell .date-input.is-editing + .print-date {
   font-size: 0.82rem;
 }
 
+.daily-notes {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.daily-notes > label {
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+
+.daily-notes .notes-field {
+  width: 100%;
+  min-height: 92px;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+  line-height: 1.5;
+}
+
+.daily-notes .notes-field[readonly] {
+  border-color: transparent;
+  background: #f8fafc;
+  cursor: default;
+}
+
+.daily-notes .notes-field.is-unsaved {
+  color: #c2410c;
+}
+
+.notes-list {
+  display: grid;
+  gap: 8px;
+}
+
+.note-item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.note-dash {
+  color: #334155;
+  font-weight: 700;
+  text-align: center;
+}
+
+.note-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #fff;
+  color: #334155;
+  font: inherit;
+}
+
+.note-input.is-unsaved {
+  color: #c2410c;
+}
+
+.note-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.note-action,
+.note-remove {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+}
+
+.note-action {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.note-remove {
+  border-color: #fecaca;
+  background: #fff7f7;
+  color: #dc2626;
+}
+
+.note-action svg,
+.note-remove svg {
+  width: 16px;
+  height: 16px;
+}
+
+.note-action:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.add-note-button {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 7px;
+  background: #eff6ff;
+  color: #2563eb;
+  font: inherit;
+  cursor: pointer;
+}
+
+.add-note-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.notes-empty,
+.print-note {
+  margin: 0;
+  color: #64748b;
+}
+
+.print-notes {
+  display: none;
+}
+
 .save-status {
   text-align: right;
 }
@@ -1726,6 +1870,43 @@ td.date-cell .date-input.is-editing + .print-date {
 
   .table-scroll {
     overflow: visible;
+  }
+
+  .daily-notes {
+    gap: 1mm;
+    margin-top: 3mm;
+    padding: 0;
+    border-top: 0.75pt solid #94a3b8;
+  }
+
+  .daily-notes > label {
+    padding-top: 2mm;
+    font-size: 8pt;
+  }
+
+  .daily-notes .notes-field {
+    display: none;
+  }
+
+  .daily-notes .notes-list.is-readonly {
+    display: none;
+  }
+
+  .daily-notes .print-notes {
+    display: block;
+  }
+
+  .daily-notes .print-notes p {
+    margin: 0;
+  }
+
+  .print-notes {
+    display: block;
+    min-height: 8mm;
+    margin: 0 0 1mm;
+    color: #172033;
+    font-size: 8pt;
+    white-space: pre-wrap;
   }
 
   table {

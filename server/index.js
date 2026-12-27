@@ -20,6 +20,7 @@ const initializeSchema = pool
           name TEXT NOT NULL,
           month CHAR(7) NOT NULL,
           advance NUMERIC(12, 2),
+          notes TEXT NOT NULL DEFAULT '',
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           CONSTRAINT loading_schedules_name_month_key UNIQUE (name, month)
         );
@@ -28,6 +29,12 @@ const initializeSchema = pool
         pool.query(`
           ALTER TABLE loading_schedules
             ADD COLUMN IF NOT EXISTS advance NUMERIC(12, 2);
+        `),
+      )
+      .then(() =>
+        pool.query(`
+          ALTER TABLE loading_schedules
+            ADD COLUMN IF NOT EXISTS notes TEXT NOT NULL DEFAULT '';
         `),
       )
       .then(() =>
@@ -66,8 +73,15 @@ const initializeSchema = pool
           CREATE TABLE IF NOT EXISTS list_trip_entries (
             name TEXT PRIMARY KEY,
             rows JSONB NOT NULL DEFAULT '[]'::jsonb,
+            notes JSONB NOT NULL DEFAULT '[]'::jsonb,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
           );
+        `),
+      )
+      .then(() =>
+        pool.query(`
+          ALTER TABLE list_trip_entries
+            ADD COLUMN IF NOT EXISTS notes JSONB NOT NULL DEFAULT '[]'::jsonb;
         `),
       )
       .then(() => null)
@@ -122,6 +136,39 @@ function readAmount(value, field) {
   return amount.toFixed(2);
 }
 
+function readNotes(value) {
+  let notes;
+  if (Array.isArray(value)) {
+    if (value.length > 200) {
+      throw new Error("Notes must contain at most 200 items.");
+    }
+    notes = value.map((note, index) =>
+      readText(note ?? "", `Note ${index + 1}`, 10000),
+    );
+  } else if (typeof value === "string" && value.trim()) {
+    try {
+      const parsed = JSON.parse(value);
+      if (!Array.isArray(parsed)) {
+        throw new Error();
+      }
+      if (parsed.length > 200) {
+        throw new Error("Notes must contain at most 200 items.");
+      }
+      notes = parsed.map((note, index) =>
+        readText(note ?? "", `Note ${index + 1}`, 10000),
+      );
+    } catch {
+      notes = [readText(value, "Notes", 10000)];
+    }
+  } else if (value === "" || value === null || value === undefined) {
+    notes = [];
+  } else {
+    throw new Error("Notes must be an array.");
+  }
+
+  return JSON.stringify(notes);
+}
+
 function readLoadingDate(value) {
   if (value === "" || value === null || value === undefined) {
     return null;
@@ -166,6 +213,7 @@ async function sendSchedule(schedule, response) {
     name: schedule.name,
     month: schedule.month,
     advance: schedule.advance,
+    notes: schedule.notes ?? "",
     rows: rowsResult.rows,
   });
 }
@@ -173,7 +221,7 @@ async function sendSchedule(schedule, response) {
 app.get("/api/schedules/latest", requireDatabase, async (_request, response, next) => {
   try {
     const scheduleResult = await pool.query(
-      `SELECT id, name, month, advance::text AS advance
+      `SELECT id, name, month, advance::text AS advance, notes
        FROM loading_schedules
        ORDER BY month DESC, updated_at DESC, id DESC
        LIMIT 1`,
@@ -201,7 +249,7 @@ app.get("/api/schedules", requireDatabase, async (request, response, next) => {
     }
 
     const scheduleResult = await pool.query(
-      `SELECT id, name, month, advance::text AS advance
+      `SELECT id, name, month, advance::text AS advance, notes
        FROM loading_schedules
        WHERE name = $1 AND month = $2`,
       [name.trim(), month],
@@ -221,6 +269,7 @@ app.put("/api/schedules", requireDatabase, async (request, response, next) => {
     const name = readText(request.body?.name, "Name", 200).trim();
     const month = request.body?.month;
     const advance = readAmount(request.body?.advance, "Advance");
+    const notes = readNotes(request.body?.notes);
     const rows = request.body?.rows;
 
     if (!name) {
@@ -267,12 +316,12 @@ app.put("/api/schedules", requireDatabase, async (request, response, next) => {
     await client.query("BEGIN");
     transactionStarted = true;
     const scheduleResult = await client.query(
-      `INSERT INTO loading_schedules (name, month, advance)
-       VALUES ($1, $2, $3)
+      `INSERT INTO loading_schedules (name, month, advance, notes)
+       VALUES ($1, $2, $3, $4)
        ON CONFLICT (name, month)
-       DO UPDATE SET advance = EXCLUDED.advance, updated_at = NOW()
+       DO UPDATE SET advance = EXCLUDED.advance, notes = EXCLUDED.notes, updated_at = NOW()
        RETURNING id`,
-      [name, month, advance],
+      [name, month, advance, notes],
     );
     const scheduleId = scheduleResult.rows[0].id;
 
@@ -366,12 +415,20 @@ function readTripRows(value) {
 app.get("/api/trips", requireDatabase, async (_request, response, next) => {
   try {
     const result = await pool.query(
-      "SELECT name, rows FROM list_trip_entries",
+      "SELECT name, rows, notes FROM list_trip_entries",
     );
     const trips = Object.fromEntries(
       tripNames.map((name) => {
         const entry = result.rows.find((row) => row.name === name);
-        return [name, entry ? readTripRows(entry.rows) : []];
+        return [
+          name,
+          {
+            rows: entry ? readTripRows(entry.rows) : [],
+            notes: Array.isArray(entry?.notes)
+              ? entry.notes.filter((note) => typeof note === "string")
+              : [],
+          },
+        ];
       }),
     );
     response.json(trips);
@@ -389,12 +446,13 @@ app.put("/api/trips", requireDatabase, async (request, response, next) => {
     }
 
     const rows = readTripRows(request.body?.rows);
+    const notes = JSON.parse(readNotes(request.body?.notes));
     await pool.query(
-      `INSERT INTO list_trip_entries (name, rows, updated_at)
-       VALUES ($1, $2::jsonb, NOW())
+      `INSERT INTO list_trip_entries (name, rows, notes, updated_at)
+       VALUES ($1, $2::jsonb, $3::jsonb, NOW())
        ON CONFLICT (name)
-       DO UPDATE SET rows = EXCLUDED.rows, updated_at = NOW()`,
-      [name, JSON.stringify(rows)],
+       DO UPDATE SET rows = EXCLUDED.rows, notes = EXCLUDED.notes, updated_at = NOW()`,
+      [name, JSON.stringify(rows), JSON.stringify(notes)],
     );
     response.json({ saved: true });
   } catch (error) {
