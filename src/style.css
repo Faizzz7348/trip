@@ -530,7 +530,7 @@ textarea:focus-visible {
 
 table {
   width: 100%;
-  min-width: 1200px;
+  min-width: 1000px;
   table-layout: fixed;
   border-collapse: collapse;
   text-align: left;
@@ -765,40 +765,43 @@ span.is-unsaved {
 }
 
 .print-col-number {
-  width: 5%;
+  width: 4%;
 }
 
 .print-col-date {
-  width: 11%;
+  width: 12%;
 }
 
 .print-col-truck {
-  width: 10%;
+  width: 11%;
 }
 
 .print-col-company {
-  width: 12%;
+  width: 13%;
 }
 
 .print-col-location {
-  width: 12%;
+  width: 13%;
 }
 
-.print-col-salary,
-.print-col-additional-pay {
-  width: 8%;
-}
-
-.task-column {
+.print-col-salary {
   width: 9%;
 }
 
+.print-col-additional-pay {
+  width: 9%;
+}
+
+.task-column {
+  width: 8%;
+}
+
 .print-col-remark {
-  width: 12%;
+  width: 11%;
 }
 
 .action-column {
-  width: 13%;
+  width: 10%;
 }
 
 .print-only {
