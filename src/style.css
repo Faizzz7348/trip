@@ -788,10 +788,6 @@ span.is-unsaved {
   width: 9%;
 }
 
-.print-col-additional-pay {
-  width: 9%;
-}
-
 .task-column {
   width: 8%;
 }
@@ -848,6 +844,10 @@ td:nth-child(3) {
 
 tbody tr:last-child td {
   border-bottom: 0;
+}
+
+tbody tr.sub-row td {
+  background: #f8fafc;
 }
 
 tbody td,
@@ -1750,10 +1750,6 @@ td.date-cell .date-input.is-editing + .print-date {
 
   .print-col-salary {
     width: 10%;
-  }
-
-  .print-col-additional-pay {
-    width: 12%;
   }
 
   .print-col-remark {

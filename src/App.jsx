@@ -13,13 +13,6 @@ const fields = [
     className: "money-input",
     placeholder: "0.00",
   },
-  {
-    name: "additionalPay",
-    label: "Add Pay",
-    type: "number",
-    className: "money-input",
-    placeholder: "0.00",
-  },
 ];
 
 const taskFieldsByFormat = {
@@ -318,8 +311,10 @@ function App() {
     rows: [],
   });
   const totalSalary = sumAmounts(rows, "salary");
-  const totalAdditionalPay = sumAmounts(rows, "additionalPay");
-  const subtotal = totalSalary + totalAdditionalPay;
+  const advanceAmount = Number(advance);
+  const nettPay =
+    totalSalary -
+    (Number.isFinite(advanceAmount) ? advanceAmount : 0);
   const taskModalIsEditable = editingRows.has(taskModalRowId);
   const tfRows =
     activeTripMenu && tripRowsByName[activeTripMenu]
@@ -367,7 +362,6 @@ function App() {
       "company",
       "location",
       "salary",
-      "additionalPay",
       "task",
       "remark",
     ];
@@ -1915,9 +1909,9 @@ function App() {
             </span>
           </label>
           <div className="schedule-field subtotal-field">
-            <span>Subtotal:</span>
+            <span>Nett Pay:</span>
             <span className="schedule-print-value">
-              RM {formatAmount(subtotal) || "0"}
+              RM {formatAmount(nettPay) || "0"}
             </span>
           </div>
         </div>
@@ -2007,7 +2001,6 @@ function App() {
               <col className="print-col-company" />
               <col className="print-col-location" />
               <col className="print-col-salary" />
-              <col className="print-col-additional-pay" />
               <col className="task-column" />
               <col className="print-col-remark" />
               {isEditMode && <col className="action-column" />}
@@ -2036,18 +2029,21 @@ function App() {
                 <tr>
                   <td
                     className="empty-state screen-only"
-                    colSpan={isEditMode ? 10 : 9}
+                    colSpan={isEditMode ? 9 : 8}
                   >
                     No schedule entries yet. Select “Add row” to get started.
                   </td>
-                  <td className="empty-state print-only" colSpan={8}>
+                  <td className="empty-state print-only" colSpan={7}>
                     No schedule entries yet. Select “Add row” to get started.
                   </td>
                   {isEditMode && <td className="screen-only action-column" />}
                 </tr>
               ) : (
                 rows.map((row, index) => (
-                  <tr key={row.id}>
+                  <tr
+                    className={row.isSubRow ? "sub-row" : undefined}
+                    key={row.id}
+                  >
                     <td className="row-number">
                       {row.isSubRow
                         ? ""
@@ -2276,7 +2272,6 @@ function App() {
                   Total
                 </th>
                 <td>{formatAmount(totalSalary) || "0"}</td>
-                <td>{formatAmount(totalAdditionalPay) || "0"}</td>
                 <td className="screen-only task-column" />
                 <td />
                 {isEditMode && <td className="action-column" />}
