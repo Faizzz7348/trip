@@ -384,6 +384,7 @@ function App() {
         ...createEmptyRow(nextRowId.current++),
         ...row,
         parentId: row.isSubRow ? parentId : null,
+        loadingDate: row.isSubRow ? "" : row.loadingDate,
         salary: formatAmount(row.salary),
         additionalPay: formatAmount(row.additionalPay),
         task: parseTask(row.task),
@@ -1015,7 +1016,6 @@ function App() {
         return currentRows;
       }
 
-      newRow.loadingDate = currentRows[parentIndex].loadingDate;
       let insertIndex = parentIndex + 1;
       while (
         insertIndex < currentRows.length &&
@@ -1058,14 +1058,6 @@ function App() {
       const updatedRows = currentRows.map((row) =>
         row.id === id ? { ...row, [field]: value } : row,
       );
-      if (field === "loadingDate") {
-        const updatedRow = updatedRows.find((row) => row.id === id);
-        if (updatedRow && !updatedRow.isSubRow) {
-          return updatedRows.map((row) =>
-            row.parentId === id ? { ...row, loadingDate: value } : row,
-          );
-        }
-      }
       return updatedRows;
     });
     markChanged();
@@ -1393,6 +1385,7 @@ function App() {
           rows: saveSnapshot.rows.map(
             ({ id: _id, parentId: _parentId, ...row }) => ({
               ...row,
+              loadingDate: row.isSubRow ? "" : row.loadingDate,
               task: JSON.stringify(row.task),
             }),
           ),
@@ -2331,7 +2324,11 @@ function App() {
                             step={field.type === "number" ? "0.01" : undefined}
                             tabIndex={isReadOnly ? -1 : 0}
                             type={field.type ?? "text"}
-                            value={row[field.name]}
+                            value={
+                              row.isSubRow && field.name === "loadingDate"
+                                ? ""
+                                : row[field.name]
+                            }
                           />
                           {field.type === "number" && (
                             <span
@@ -2356,7 +2353,9 @@ function App() {
                                     : ""
                               }`}
                             >
-                              {formatLoadDate(row.loadingDate)}
+                              {row.isSubRow
+                                ? ""
+                                : formatLoadDate(row.loadingDate)}
                             </span>
                           )}
                         </td>

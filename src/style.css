@@ -1811,12 +1811,12 @@ td.date-cell .date-input.is-editing + .print-date {
   }
 
   h1 {
-    font-size: 13.75pt;
+    font-size: 10pt;
     line-height: 1.1;
   }
 
   .table-heading {
-    padding: 0 0 6mm;
+    padding: 0 0 8mm;
   }
 
   .table-card {
@@ -1832,7 +1832,7 @@ td.date-cell .date-input.is-editing + .print-date {
       "name advance"
       "month subtotal";
     column-gap: 6mm;
-    margin: 0 0 3mm;
+    margin: 0 0 7mm;
     padding: 0;
     border-bottom: 0;
   }
@@ -1876,7 +1876,7 @@ td.date-cell .date-input.is-editing + .print-date {
     gap: 1mm;
     margin-top: 3mm;
     padding: 0;
-    border-top: 0.75pt solid #94a3b8;
+    border-top: 0.4pt solid #94a3b8;
   }
 
   .daily-notes > label {
