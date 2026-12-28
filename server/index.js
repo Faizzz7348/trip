@@ -305,7 +305,12 @@ app.put("/api/schedules", requireDatabase, async (request, response, next) => {
     let parentDate = null;
     for (const [index, row] of validatedRows.entries()) {
       if (row.isSubRow) {
-        if (index === 0 || row.loadingDate !== parentDate) {
+        if (index === 0) {
+          throw new Error("Sub-rows must use the same loading date as the main row.");
+        }
+        if (row.loadingDate === null) {
+          row.loadingDate = parentDate;
+        } else if (row.loadingDate !== parentDate) {
           throw new Error("Sub-rows must use the same loading date as the main row.");
         }
       } else {
