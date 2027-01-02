@@ -632,6 +632,17 @@ table {
   padding: 8px 14px;
 }
 
+.tf-value-table td:first-child {
+  vertical-align: top;
+}
+
+.tf-value-table td:first-child > span {
+  display: block;
+  min-height: 36px;
+  padding: 8px 0;
+  line-height: 1.4;
+}
+
 .tf-value-table th:nth-child(1),
 .tf-value-table td:nth-child(1) {
   width: 19%;
