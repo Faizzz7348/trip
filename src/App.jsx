@@ -1844,7 +1844,7 @@ function App() {
                             </ol>
                           )}
                         </td>
-                        <td>
+                        <td className="tf-location-cell">
                           {isTfEditMode ? (
                             <div className="tf-location-editor">
                               <ol className="tf-location-items">

@@ -632,6 +632,10 @@ table {
   padding: 8px 14px;
 }
 
+.tf-value-table td.tf-location-cell {
+  vertical-align: middle;
+}
+
 .tf-value-table td:first-child {
   vertical-align: top;
 }
