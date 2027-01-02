@@ -399,22 +399,30 @@ function readTripRows(value) {
     throw new Error("Trip entries must be an array containing at most 500 rows.");
   }
 
-  return value.map((row) => ({
-    salary:
-      row?.salary === "" || row?.salary === null || row?.salary === undefined
-        ? ""
-        : readAmount(row.salary, "Salary"),
-    state:
-      typeof row?.state === "string" && tripNames.includes(row.state)
-        ? row.state
-        : readText(row?.state ?? "", "State", 100),
-    locations: Array.isArray(row?.locations)
+  return value.map((row) => {
+    const locations = Array.isArray(row?.locations)
       ? row.locations
           .filter((location) => typeof location === "string")
           .slice(0, 500)
           .map((location) => location.slice(0, 500))
-      : [""],
-  }));
+      : [""];
+    const locationCount = locations.length || 1;
+    const rawCodes = Array.isArray(row?.code) ? row.code : [row?.code ?? ""];
+    const rawSalaries = Array.isArray(row?.salary)
+      ? row.salary
+      : [row?.salary];
+
+    return {
+      code: Array.from({ length: locationCount }, (_, index) =>
+        readText(rawCodes[index] ?? "", "Code", 100),
+      ),
+      salary: Array.from({ length: locationCount }, (_, index) =>
+        readAmount(rawSalaries[index], "Salary"),
+      ),
+      state: readText(row?.state ?? "", "State", 100),
+      locations: locations.length ? locations : [""],
+    };
+  });
 }
 
 app.get("/api/trips", requireDatabase, async (_request, response, next) => {

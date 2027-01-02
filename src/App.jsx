@@ -367,7 +367,8 @@ function App() {
   const filteredTfRows = normalizedTripFilter
     ? tfRows.filter((row) => {
         const searchableText = [
-          formatAmount(row.salary),
+          ...row.code,
+          ...row.salary.map(formatAmount),
           row.state,
           ...row.locations,
         ]
@@ -573,7 +574,8 @@ function App() {
       ...currentRows,
       {
         id: tfNextRowId.current++,
-        salary: "",
+        code: [""],
+        salary: [""],
         state: malaysiaStateOptions[0],
         locations: [""],
       },
@@ -606,11 +608,32 @@ function App() {
     markTripDirty();
   }
 
+  function updateTfLineValue(rowId, field, index, value) {
+    updateTripRows((currentRows) =>
+      currentRows.map((row) =>
+        row.id === rowId
+          ? {
+              ...row,
+              [field]: row[field].map((item, itemIndex) =>
+                itemIndex === index ? value : item,
+              ),
+            }
+          : row,
+      ),
+    );
+    markTripDirty();
+  }
+
   function addTfLocation(rowId) {
     updateTripRows((currentRows) =>
       currentRows.map((row) =>
         row.id === rowId
-          ? { ...row, locations: [...row.locations, ""] }
+          ? {
+              ...row,
+              locations: [...row.locations, ""],
+              code: [...row.code, ""],
+              salary: [...row.salary, ""],
+            }
           : row,
       ),
     );
@@ -625,6 +648,10 @@ function App() {
               ...row,
               locations: row.locations.filter(
                 (_location, locationIndex) => locationIndex !== index,
+              ),
+              code: row.code.filter((_code, codeIndex) => codeIndex !== index),
+              salary: row.salary.filter(
+                (_salary, salaryIndex) => salaryIndex !== index,
               ),
             }
           : row,
@@ -681,8 +708,8 @@ function App() {
       return false;
     }
 
-    if (field === "locations") {
-      return JSON.stringify(row.locations) !== JSON.stringify(savedRow.locations);
+    if (field === "locations" || field === "code" || field === "salary") {
+      return JSON.stringify(row[field]) !== JSON.stringify(savedRow[field]);
     }
 
     return row[field] !== savedRow[field];
@@ -693,6 +720,8 @@ function App() {
     const saveSnapshot = tfRows.map((row) => ({
       ...row,
       locations: [...row.locations],
+      code: [...row.code],
+      salary: [...row.salary],
     }));
     setIsSaving(true);
     setSaveMessage("");
@@ -743,6 +772,8 @@ function App() {
       [activeTripMenu]: tripSavedRows.current[activeTripMenu].map((row) => ({
         ...row,
         locations: [...row.locations],
+        code: [...row.code],
+        salary: [...row.salary],
       })),
     }));
     setTripDirtyByName((current) => ({
@@ -863,18 +894,30 @@ function App() {
           const savedTripRows = Array.isArray(tripEntry)
             ? tripEntry
             : (tripEntry?.rows ?? []);
-          loadedRowsByName[tripName] = savedTripRows.map((row) => ({
-            id: tfNextRowId.current++,
-            salary: formatAmount(row.salary),
-            state:
-              typeof row.state === "string" && row.state
-                ? row.state
-                : malaysiaStateOptions[0],
-            locations:
+          loadedRowsByName[tripName] = savedTripRows.map((row) => {
+            const locations =
               Array.isArray(row.locations) && row.locations.length
                 ? [...row.locations]
-                : [""],
-          }));
+                : [""];
+            const codes = Array.isArray(row.code) ? row.code : [row.code ?? ""];
+            const salaries = Array.isArray(row.salary)
+              ? row.salary
+              : [row.salary];
+            return {
+              id: tfNextRowId.current++,
+              code: Array.from({ length: locations.length }, (_, index) =>
+                codes[index] ?? "",
+              ),
+              salary: Array.from({ length: locations.length }, (_, index) =>
+                formatAmount(salaries[index]),
+              ),
+              state:
+                typeof row.state === "string" && row.state
+                  ? row.state
+                  : malaysiaStateOptions[0],
+              locations,
+            };
+          });
           loadedNotesByName[tripName] = parseDailyNotes(
             Array.isArray(tripEntry) ? [] : tripEntry?.notes,
           );
@@ -1700,9 +1743,10 @@ function App() {
               <table className="tf-value-table">
                 <thead>
                   <tr>
-                    <th scope="col">Salary</th>
                     <th scope="col">State</th>
+                    <th scope="col">Code</th>
                     <th scope="col">Location</th>
+                    <th scope="col">Salary</th>
                     {isTfEditMode && (
                       <th className="tf-action-header" scope="col">Action</th>
                     )}
@@ -1713,7 +1757,7 @@ function App() {
                     <tr>
                       <td
                         className="empty-state"
-                        colSpan={isTfEditMode ? 4 : 3}
+                        colSpan={isTfEditMode ? 5 : 4}
                       >
                         {normalizedTripFilter
                           ? "No matching trip entries."
@@ -1725,40 +1769,6 @@ function App() {
                   ) : (
                     filteredTfRows.map((row) => (
                       <tr key={row.id}>
-                        <td>
-                          {isTfEditMode ? (
-                            <input
-                              aria-label="Salary"
-                              className={`tf-table-input ${
-                                isAddedTfRow(row)
-                                  ? "is-added"
-                                  : isTfFieldChanged(row, "salary")
-                                    ? "is-unsaved"
-                                    : ""
-                              }`}
-                              min="0"
-                              onChange={(event) =>
-                                updateTfRow(row.id, "salary", event.target.value)
-                              }
-                              placeholder="0.00"
-                              step="0.01"
-                              type="number"
-                              value={row.salary}
-                            />
-                          ) : (
-                            <span
-                              className={
-                                isAddedTfRow(row)
-                                  ? "is-added"
-                                  : isTfFieldChanged(row, "salary")
-                                    ? "is-unsaved"
-                                    : ""
-                              }
-                            >
-                              {row.salary ? `RM ${formatAmount(row.salary)}` : "-"}
-                            </span>
-                          )}
-                        </td>
                         <td>
                           {isTfEditMode ? (
                             <select
@@ -1793,6 +1803,45 @@ function App() {
                             >
                               {row.state || "-"}
                             </span>
+                          )}
+                        </td>
+                        <td>
+                          {isTfEditMode ? (
+                            <ol className="tf-line-items">
+                              {row.locations.map((_location, locationIndex) => (
+                                <li className="tf-line-item" key={locationIndex}>
+                                  <input
+                                    aria-label={`Code for location ${locationIndex + 1}`}
+                                    className={`tf-table-input ${
+                                      isAddedTfRow(row)
+                                        ? "is-added"
+                                        : isTfFieldChanged(row, "code")
+                                          ? "is-unsaved"
+                                          : ""
+                                    }`}
+                                    onChange={(event) =>
+                                      updateTfLineValue(
+                                        row.id,
+                                        "code",
+                                        locationIndex,
+                                        event.target.value,
+                                      )
+                                    }
+                                    placeholder="Code"
+                                    type="text"
+                                    value={row.code[locationIndex] ?? ""}
+                                  />
+                                </li>
+                              ))}
+                            </ol>
+                          ) : (
+                            <ol className="tf-line-list">
+                              {row.locations.map((_location, locationIndex) => (
+                                <li key={locationIndex}>
+                                  {row.code[locationIndex] || "-"}
+                                </li>
+                              ))}
+                            </ol>
                           )}
                         </td>
                         <td>
@@ -1883,14 +1932,58 @@ function App() {
                                 }`}
                               >
                                 {row.locations
-                                  .filter((location) => location.trim())
                                   .map((location, locationIndex) => (
-                                    <li key={`${location}-${locationIndex}`}>{location}</li>
+                                    <li key={`${location}-${locationIndex}`}>
+                                      {location || "-"}
+                                    </li>
                                   ))}
                               </ol>
                             ) : (
                               <span>-</span>
                             )
+                          )}
+                        </td>
+                        <td>
+                          {isTfEditMode ? (
+                            <ol className="tf-line-items">
+                              {row.locations.map((_location, locationIndex) => (
+                                <li className="tf-line-item" key={locationIndex}>
+                                  <input
+                                    aria-label={`Salary for location ${locationIndex + 1}`}
+                                    className={`tf-table-input ${
+                                      isAddedTfRow(row)
+                                        ? "is-added"
+                                        : isTfFieldChanged(row, "salary")
+                                          ? "is-unsaved"
+                                          : ""
+                                    }`}
+                                    min="0"
+                                    onChange={(event) =>
+                                      updateTfLineValue(
+                                        row.id,
+                                        "salary",
+                                        locationIndex,
+                                        event.target.value,
+                                      )
+                                    }
+                                    placeholder="0.00"
+                                    step="0.01"
+                                    type="number"
+                                    value={row.salary[locationIndex] ?? ""}
+                                  />
+                                </li>
+                              ))}
+                            </ol>
+                          ) : (
+                            <ol className="tf-line-list">
+                              {row.locations.map((_location, locationIndex) => (
+                                <li key={locationIndex}>
+                                  {row.salary[locationIndex]
+                                    ? `RM ${formatAmount(row.salary[locationIndex])}`
+                                    : "-"}
+                                </li>
+                              ))}
+                            </ol>
                           )}
                         </td>
                         {isTfEditMode && (

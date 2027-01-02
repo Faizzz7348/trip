@@ -628,23 +628,28 @@ table {
 }
 
 .tf-value-table td {
-  height: 58px;
-  padding: 10px 14px;
+  height: 54px;
+  padding: 8px 14px;
 }
 
 .tf-value-table th:nth-child(1),
 .tf-value-table td:nth-child(1) {
-  width: 25%;
+  width: 19%;
 }
 
 .tf-value-table th:nth-child(2),
 .tf-value-table td:nth-child(2) {
-  width: 25%;
+  width: 18%;
 }
 
 .tf-value-table th:nth-child(3),
 .tf-value-table td:nth-child(3) {
-  width: 32%;
+  width: 29%;
+}
+
+.tf-value-table th:nth-child(4),
+.tf-value-table td:nth-child(4) {
+  width: 18%;
 }
 
 .tf-value-table th.tf-action-header,
@@ -655,7 +660,7 @@ table {
 .tf-table-input,
 .tf-location-select {
   width: 100%;
-  min-height: 40px;
+  min-height: 36px;
   border: 1px solid #e2e8f0;
   border-radius: 7px;
   background: #fff;
@@ -682,7 +687,8 @@ table {
 }
 
 .tf-location-list li {
-  padding: 2px 0;
+  min-height: 36px;
+  padding: 8px 0;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -691,6 +697,32 @@ table {
   display: grid;
   gap: 8px;
   text-align: left;
+}
+
+.tf-line-items,
+.tf-line-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tf-line-item {
+  display: grid;
+  min-height: 36px;
+  align-items: center;
+}
+
+.tf-line-list {
+  text-align: center;
+}
+
+.tf-line-list li {
+  min-height: 36px;
+  padding: 8px 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .tf-location-items {
